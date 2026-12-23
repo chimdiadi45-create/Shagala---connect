@@ -1,0 +1,293 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Public-safe account profile metadata without PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["member", "worker", "madam", "company"] },
+        "termsAccepted": { "type": "boolean" },
+        "onHold": { "type": "boolean" },
+        "onHoldReason": { "type": "string", "maxLength": 200 },
+        "violationFlag": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "role", "termsAccepted", "onHold", "violationFlag", "rating", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Isolated PII contact details readable only by owner or admin.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "otpVerified": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "phone", "otpVerified", "updatedAt"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "User personal block entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "targetType": { "type": "string", "enum": ["worker", "madam", "company"] },
+        "reason": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "targetId", "targetName", "targetType", "createdAt"]
+    },
+    "WorkerProfile": {
+      "title": "WorkerProfile",
+      "description": "Public-safe worker directory listing. Phone, passport, and third-party contact are isolated in private subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "age": { "type": "number" },
+        "gender": { "type": "string", "enum": ["female", "male"] },
+        "nationality": {
+          "type": "string",
+          "enum": ["Nigeria", "Benin Republic", "Togo", "Ghana", "Cameroon", "Sudan", "Ethiopia", "Kenya", "Sierra Leone", "Philippines", "Indonesia"]
+        },
+        "area": {
+          "type": "string",
+          "enum": ["Sheikh Zayed", "6th October", "Maadi", "New Cairo", "Nasr City", "Giza", "Abu Rawash", "Heliopolis", "Zamalek", "Taba"]
+        },
+        "jobType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "arrangement": { "type": "string", "enum": ["live-in", "live-out", "go-and-come", "any"] },
+        "expectedSalary": { "type": "number" },
+        "experienceYears": { "type": "number" },
+        "languages": { "type": "string", "maxLength": 160 },
+        "legalResidence": { "type": "boolean" },
+        "hasPassportSubmitted": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "onHold": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "photoUrl": { "type": "string", "maxLength": 300 },
+        "termsAccepted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "age", "gender", "nationality", "area", "jobType", "arrangement", "expectedSalary", "experienceYears", "languages", "legalResidence", "hasPassportSubmitted", "verified", "onHold", "rating", "reviewCount", "photoUrl", "termsAccepted", "createdAt", "updatedAt"]
+    },
+    "WorkerVerification": {
+      "title": "WorkerVerification",
+      "description": "Private worker verification and safety contact data visible strictly to owner and admin.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workerPhone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "thirdPartyName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "thirdPartyRelationship": { "type": "string", "minLength": 2, "maxLength": 50 },
+        "thirdPartyPhone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "passportFileName": { "type": "string", "maxLength": 160 },
+        "passportNote": { "type": "string", "maxLength": 240 },
+        "passportStatus": { "type": "string", "enum": ["pending", "verified", "flagged"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "workerPhone", "thirdPartyName", "thirdPartyRelationship", "thirdPartyPhone", "passportFileName", "passportStatus", "updatedAt"]
+    },
+    "MadamJob": {
+      "title": "MadamJob",
+      "description": "Household job listing posted by a Madam. Area only, zero street addresses or phone numbers.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "employerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "genderPreference": { "type": "string", "enum": ["female", "male"] },
+        "jobType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "houseType": { "type": "string", "enum": ["Flat", "Duplex", "Villa"] },
+        "staffNeeded": { "type": "number" },
+        "childrenCount": { "type": "number" },
+        "area": {
+          "type": "string",
+          "enum": ["Sheikh Zayed", "6th October", "Maadi", "New Cairo", "Nasr City", "Giza", "Abu Rawash", "Heliopolis", "Zamalek", "Taba"]
+        },
+        "arrangement": { "type": "string", "enum": ["live-in", "live-out", "go-and-come"] },
+        "salary": { "type": "number" },
+        "wakeTime": { "type": "string", "maxLength": 20 },
+        "bedTime": { "type": "string", "maxLength": 20 },
+        "restTime": { "type": "string", "maxLength": 40 },
+        "contractMonths": { "type": "number" },
+        "feeding": { "type": "boolean" },
+        "wifi": { "type": "boolean" },
+        "transport": { "type": "boolean" },
+        "sleepingSpaceVerifiedNote": { "type": "string", "maxLength": 200 },
+        "sleepingSpaceChecked": { "type": "boolean" },
+        "protectionAgreed": { "type": "boolean" },
+        "termsAgreed": { "type": "boolean" },
+        "employerRating": { "type": "number" },
+        "employerViolated": { "type": "boolean" },
+        "onHold": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["open", "filled", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "employerName", "genderPreference", "jobType", "houseType", "staffNeeded", "childrenCount", "area", "arrangement", "salary", "wakeTime", "bedTime", "restTime", "contractMonths", "feeding", "wifi", "transport", "sleepingSpaceChecked", "protectionAgreed", "termsAgreed", "employerRating", "employerViolated", "onHold", "status", "createdAt", "updatedAt"]
+    },
+    "CompanyJob": {
+      "title": "CompanyJob",
+      "description": "Company job listing for telecom, restaurants, hotels, and offices.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["telecom", "restaurant", "hotel", "office"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "area": { "type": "string", "maxLength": 60 },
+        "salary": { "type": "number" },
+        "jobType": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "applyEmail": { "type": "string", "maxLength": 120 },
+        "applyWhatsapp": { "type": "string", "maxLength": 30 },
+        "verified": { "type": "boolean" },
+        "noUpfrontAgreed": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyName", "category", "title", "area", "salary", "jobType", "description", "applyEmail", "applyWhatsapp", "verified", "noUpfrontAgreed", "status", "createdAt", "updatedAt"]
+    },
+    "CompanyApplication": {
+      "title": "CompanyApplication",
+      "description": "Job seeker application to a company role.",
+      "type": "object",
+      "properties": {
+        "applicantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "applicantPhone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "nationality": { "type": "string", "maxLength": 50 },
+        "note": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["applicantId", "applicantName", "applicantPhone", "nationality", "note", "createdAt"]
+    },
+    "VerifiedJob": {
+      "title": "VerifiedJob",
+      "description": "Admin-verified official job board listing.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "source": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "area": { "type": "string", "maxLength": 60 },
+        "salaryRange": { "type": "string", "maxLength": 60 },
+        "applyEmail": { "type": "string", "maxLength": 120 },
+        "applyWhatsapp": { "type": "string", "maxLength": 30 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "source", "area", "salaryRange", "applyEmail", "applyWhatsapp", "summary", "verified", "createdAt"]
+    },
+    "ViolationReport": {
+      "title": "ViolationReport",
+      "description": "Safety or rule violation report submitted with proof metadata for Admin review.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["worker", "madam", "company", "verified_job"] },
+        "targetName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "details": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "proofProvided": { "type": "boolean" },
+        "proofType": { "type": "string", "enum": ["photo", "video", "chat"] },
+        "proofFileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "dismissed"] },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetId", "targetType", "targetName", "reason", "details", "proofProvided", "proofType", "proofFileName", "status", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Support thread connecting a user with Shagala Connect Admin.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "lastMessage": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "userName", "lastMessage", "status", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside an Admin support chat thread.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "senderRole": { "type": "string", "enum": ["user", "admin"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "senderRole", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Public-safe user account metadata."
+    },
+    "/users/{userId}/private/contact": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Isolated PII contact info."
+    },
+    "/users/{userId}/blocked/{blockedId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Personal blocked profile IDs."
+    },
+    "/workers/{workerId}": {
+      "schema": { "$ref": "#/entities/WorkerProfile" },
+      "description": "Public-safe worker directory cards."
+    },
+    "/workers/{workerId}/private/verification": {
+      "schema": { "$ref": "#/entities/WorkerVerification" },
+      "description": "Private passport metadata, phone, and third-party emergency contact."
+    },
+    "/madamJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/MadamJob" },
+      "description": "Household job postings (Area only)."
+    },
+    "/companyJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/CompanyJob" },
+      "description": "Company job postings."
+    },
+    "/companyJobs/{jobId}/applications/{appId}": {
+      "schema": { "$ref": "#/entities/CompanyApplication" },
+      "description": "Applications to a company job."
+    },
+    "/verifiedJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/VerifiedJob" },
+      "description": "Admin-verified official jobs board."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ViolationReport" },
+      "description": "Safety violation reports with proof."
+    },
+    "/chatThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Live chat threads with Admin."
+    },
+    "/chatThreads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside an Admin live chat thread."
+    }
+  }
+}

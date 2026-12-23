@@ -1,0 +1,489 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedUser() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isValidId(id) { return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'chimdiadi45@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isValidArea(area) {
+      return area in ['Sheikh Zayed', '6th October', 'Maadi', 'New Cairo', 'Nasr City', 'Giza', 'Abu Rawash', 'Heliopolis', 'Zamalek', 'Taba'];
+    }
+    function isValidNationality(nat) {
+      return nat in ['Nigeria', 'Benin Republic', 'Togo', 'Ghana', 'Cameroon', 'Sudan', 'Ethiopia', 'Kenya', 'Sierra Leone', 'Philippines', 'Indonesia'];
+    }
+
+    // --- Validation Blueprints (called on create & update, no resource/diff calls) ---
+    function isValidUserAccount(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['member', 'worker', 'madam', 'company']
+        && data.termsAccepted is bool
+        && data.onHold is bool
+        && (!('onHoldReason' in data) || (data.onHoldReason is string && data.onHoldReason.size() <= 200))
+        && data.violationFlag is bool
+        && data.rating is number && data.rating >= 0 && data.rating <= 5
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.email is string && data.email.size() <= 160
+        && data.phone is string && data.phone.size() <= 40
+        && data.otpVerified is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBlockedUser(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 && data.targetId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 100
+        && data.targetType in ['worker', 'madam', 'company']
+        && (!('reason' in data) || (data.reason is string && data.reason.size() <= 240))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorker(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.age is number && data.age >= 18 && data.age <= 70
+        && data.gender in ['female', 'male']
+        && isValidNationality(data.nationality)
+        && isValidArea(data.area)
+        && data.jobType is string && data.jobType.size() >= 2 && data.jobType.size() <= 60
+        && data.arrangement in ['live-in', 'live-out', 'go-and-come', 'any']
+        && data.expectedSalary is number && data.expectedSalary >= 11000 && data.expectedSalary <= 500000
+        && (data.nationality != 'Philippines' || data.expectedSalary >= 20000)
+        && (!(data.nationality in ['Togo', 'Sierra Leone', 'Kenya']) || data.expectedSalary >= 13000)
+        && (!data.legalResidence || data.expectedSalary >= 15000)
+        && data.experienceYears is number && data.experienceYears >= 0 && data.experienceYears <= 50
+        && data.languages is string && data.languages.size() <= 160
+        && data.legalResidence is bool
+        && data.hasPassportSubmitted is bool
+        && data.verified is bool
+        && data.onHold is bool
+        && data.rating is number && data.rating >= 0 && data.rating <= 5
+        && data.reviewCount is number && data.reviewCount >= 0 && data.reviewCount <= 10000
+        && data.photoUrl is string && data.photoUrl.size() <= 300
+        && data.termsAccepted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkerVerification(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.workerPhone is string && data.workerPhone.size() >= 6 && data.workerPhone.size() <= 30
+        && data.thirdPartyName is string && data.thirdPartyName.size() >= 2 && data.thirdPartyName.size() <= 80
+        && data.thirdPartyRelationship is string && data.thirdPartyRelationship.size() >= 2 && data.thirdPartyRelationship.size() <= 50
+        && data.thirdPartyPhone is string && data.thirdPartyPhone.size() >= 6 && data.thirdPartyPhone.size() <= 30
+        && data.passportFileName is string && data.passportFileName.size() <= 160
+        && (!('passportNote' in data) || (data.passportNote is string && data.passportNote.size() <= 240))
+        && data.passportStatus in ['pending', 'verified', 'flagged']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMadamJob(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 100
+        && data.employerName is string && data.employerName.size() >= 2 && data.employerName.size() <= 80
+        && data.genderPreference in ['female', 'male']
+        && data.jobType is string && data.jobType.size() >= 2 && data.jobType.size() <= 60
+        && data.houseType in ['Flat', 'Duplex', 'Villa']
+        && data.staffNeeded is number && data.staffNeeded >= 1 && data.staffNeeded <= 10
+        && (data.houseType != 'Villa' || (data.salary >= 15000 && data.staffNeeded >= 2))
+        && data.childrenCount is number && data.childrenCount >= 0 && data.childrenCount <= 15
+        && isValidArea(data.area)
+        && data.arrangement in ['live-in', 'live-out', 'go-and-come']
+        && data.salary is number && data.salary >= 11000 && data.salary <= 500000
+        && data.wakeTime is string && data.wakeTime.size() <= 20
+        && data.bedTime is string && data.bedTime.size() <= 20
+        && data.restTime is string && data.restTime.size() <= 40
+        && data.contractMonths in [6, 12, 24]
+        && data.feeding is bool
+        && data.wifi is bool
+        && data.transport is bool
+        && (!('sleepingSpaceVerifiedNote' in data) || (data.sleepingSpaceVerifiedNote is string && data.sleepingSpaceVerifiedNote.size() <= 200))
+        && data.sleepingSpaceChecked is bool
+        && data.protectionAgreed == true
+        && data.termsAgreed == true
+        && data.employerRating is number && data.employerRating >= 0 && data.employerRating <= 5
+        && data.employerViolated is bool
+        && data.onHold is bool
+        && data.status in ['open', 'filled', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyJob(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 80
+        && data.category in ['telecom', 'restaurant', 'hotel', 'office']
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 100
+        && data.area is string && data.area.size() >= 2 && data.area.size() <= 60
+        && data.salary is number && data.salary >= 0 && data.salary <= 500000
+        && data.jobType is string && data.jobType.size() >= 2 && data.jobType.size() <= 60
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 600
+        && data.applyEmail is string && data.applyEmail.size() <= 120
+        && data.applyWhatsapp is string && data.applyWhatsapp.size() <= 30
+        && data.verified is bool
+        && data.noUpfrontAgreed == true
+        && data.status in ['open', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyApplication(data) {
+      return data.applicantId is string && data.applicantId.size() >= 1 && data.applicantId.size() <= 128 && data.applicantId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.applicantName is string && data.applicantName.size() >= 2 && data.applicantName.size() <= 80
+        && data.applicantPhone is string && data.applicantPhone.size() >= 6 && data.applicantPhone.size() <= 30
+        && data.nationality is string && data.nationality.size() >= 2 && data.nationality.size() <= 50
+        && data.note is string && data.note.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidVerifiedJob(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 100
+        && data.source is string && data.source.size() >= 2 && data.source.size() <= 100
+        && data.area is string && data.area.size() >= 2 && data.area.size() <= 60
+        && data.salaryRange is string && data.salaryRange.size() >= 2 && data.salaryRange.size() <= 60
+        && data.applyEmail is string && data.applyEmail.size() <= 120
+        && data.applyWhatsapp is string && data.applyWhatsapp.size() <= 30
+        && data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 400
+        && data.verified is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 && data.reporterId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 && data.targetId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.targetType in ['worker', 'madam', 'company', 'verified_job']
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 100
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 100
+        && data.details is string && data.details.size() >= 5 && data.details.size() <= 500
+        && data.proofProvided == true
+        && data.proofType in ['photo', 'video', 'chat']
+        && data.proofFileName is string && data.proofFileName.size() >= 1 && data.proofFileName.size() <= 160
+        && data.status in ['pending', 'confirmed', 'dismissed']
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatThread(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+        && data.lastMessage is string && data.lastMessage.size() <= 300
+        && data.status in ['open', 'resolved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 && data.senderId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+        && data.senderRole in ['user', 'admin']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: /admins ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list, write: if false;
+    }
+
+    // --- Collection: /users ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming())
+        && incoming().keys().hasAll(['ownerId', 'displayName', 'role', 'termsAccepted', 'onHold', 'violationFlag', 'rating', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'displayName', 'role', 'termsAccepted', 'onHold', 'onHoldReason', 'violationFlag', 'rating', 'createdAt', 'updatedAt'])
+        && incoming().ownerId == request.auth.uid
+        && incoming().onHold == false
+        && incoming().violationFlag == false
+        && incoming().rating == 5
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserAccount(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'termsAccepted', 'updatedAt']))
+        );
+      allow delete: if false;
+
+      match /private/contact {
+        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidPrivateContact(incoming())
+          && incoming().keys().hasAll(['ownerId', 'email', 'phone', 'otpVerified', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'email', 'phone', 'otpVerified', 'updatedAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isOwner(userId)
+          && isValidPrivateContact(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'email', 'otpVerified', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /blocked/{blockedId} {
+        allow get: if isValidId(userId) && isValidId(blockedId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId) && isValidId(blockedId) && isOwner(userId)
+          && isValidBlockedUser(incoming())
+          && incoming().keys().hasAll(['ownerId', 'targetId', 'targetName', 'targetType', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'targetId', 'targetName', 'targetType', 'reason', 'createdAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(blockedId) && isOwner(userId);
+        allow update: if false;
+      }
+    }
+
+    // --- Collection: /workers ---
+    match /workers/{workerId} {
+      allow get: if isValidId(workerId) && (existing().termsAccepted == true || isOwner(existing().ownerId) || isAdmin());
+      allow list: if resource.data.termsAccepted == true || isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(workerId)
+        && isValidWorker(incoming())
+        && incoming().keys().hasAll(['ownerId', 'name', 'age', 'gender', 'nationality', 'area', 'jobType', 'arrangement', 'expectedSalary', 'experienceYears', 'languages', 'legalResidence', 'hasPassportSubmitted', 'verified', 'onHold', 'rating', 'reviewCount', 'photoUrl', 'termsAccepted', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'age', 'gender', 'nationality', 'area', 'jobType', 'arrangement', 'expectedSalary', 'experienceYears', 'languages', 'legalResidence', 'hasPassportSubmitted', 'verified', 'onHold', 'rating', 'reviewCount', 'photoUrl', 'termsAccepted', 'createdAt', 'updatedAt'])
+        && incoming().ownerId == request.auth.uid
+        && incoming().termsAccepted == true
+        && incoming().verified == false
+        && incoming().onHold == false
+        && incoming().rating == 5
+        && incoming().reviewCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(workerId)
+        && isValidWorker(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'age', 'area', 'jobType', 'arrangement', 'expectedSalary', 'experienceYears', 'languages', 'legalResidence', 'hasPassportSubmitted', 'photoUrl', 'updatedAt']))
+        );
+      allow delete: if isValidId(workerId) && (isOwner(existing().ownerId) || isAdmin());
+
+      // Strictly isolated PII / Passport subcollection — NEVER readable by Madams
+      match /private/verification {
+        allow get: if isValidId(workerId) && (isOwner(get(/databases/$(database)/documents/workers/$(workerId)).data.ownerId) || isAdmin());
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(workerId)
+          && isValidWorkerVerification(incoming())
+          && incoming().keys().hasAll(['ownerId', 'workerPhone', 'thirdPartyName', 'thirdPartyRelationship', 'thirdPartyPhone', 'passportFileName', 'passportStatus', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'workerPhone', 'thirdPartyName', 'thirdPartyRelationship', 'thirdPartyPhone', 'passportFileName', 'passportNote', 'passportStatus', 'updatedAt'])
+          && incoming().ownerId == request.auth.uid
+          && incoming().passportStatus == 'pending'
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workers/$(workerId))
+          && get(/databases/$(database)/documents/workers/$(workerId)).data.ownerId == request.auth.uid;
+        allow update: if isVerifiedUser()
+          && isValidId(workerId)
+          && isValidWorkerVerification(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['workerPhone', 'thirdPartyName', 'thirdPartyRelationship', 'thirdPartyPhone', 'passportFileName', 'passportNote', 'updatedAt']))
+          );
+        allow delete: if false;
+      }
+    }
+
+    // --- Collection: /madamJobs ---
+    match /madamJobs/{jobId} {
+      allow get: if isValidId(jobId) && (existing().termsAgreed == true || isAdmin());
+      allow list: if resource.data.termsAgreed == true || isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidMadamJob(incoming())
+        && incoming().keys().hasAll(['ownerId', 'title', 'employerName', 'genderPreference', 'jobType', 'houseType', 'staffNeeded', 'childrenCount', 'area', 'arrangement', 'salary', 'wakeTime', 'bedTime', 'restTime', 'contractMonths', 'feeding', 'wifi', 'transport', 'sleepingSpaceChecked', 'protectionAgreed', 'termsAgreed', 'employerRating', 'employerViolated', 'onHold', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'employerName', 'genderPreference', 'jobType', 'houseType', 'staffNeeded', 'childrenCount', 'area', 'arrangement', 'salary', 'wakeTime', 'bedTime', 'restTime', 'contractMonths', 'feeding', 'wifi', 'transport', 'sleepingSpaceVerifiedNote', 'sleepingSpaceChecked', 'protectionAgreed', 'termsAgreed', 'employerRating', 'employerViolated', 'onHold', 'status', 'createdAt', 'updatedAt'])
+        && incoming().ownerId == request.auth.uid
+        && incoming().employerRating == 5
+        && incoming().employerViolated == false
+        && incoming().onHold == false
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidMadamJob(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status != 'closed' || isAdmin())
+        && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'salary', 'childrenCount', 'staffNeeded', 'wakeTime', 'bedTime', 'feeding', 'wifi', 'transport', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(jobId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // --- Collection: /companyJobs ---
+    match /companyJobs/{jobId} {
+      allow get: if isValidId(jobId) && (existing().noUpfrontAgreed == true || isAdmin());
+      allow list: if resource.data.noUpfrontAgreed == true || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidCompanyJob(incoming())
+        && incoming().keys().hasAll(['ownerId', 'companyName', 'category', 'title', 'area', 'salary', 'jobType', 'description', 'applyEmail', 'applyWhatsapp', 'verified', 'noUpfrontAgreed', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'companyName', 'category', 'title', 'area', 'salary', 'jobType', 'description', 'applyEmail', 'applyWhatsapp', 'verified', 'noUpfrontAgreed', 'status', 'createdAt', 'updatedAt'])
+        && incoming().ownerId == request.auth.uid
+        && incoming().verified == false
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidCompanyJob(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'salary', 'description', 'applyEmail', 'applyWhatsapp', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(jobId) && (isOwner(existing().ownerId) || isAdmin());
+
+      match /applications/{appId} {
+        allow get: if isValidId(jobId) && isValidId(appId) && (isOwner(existing().applicantId) || isOwner(get(/databases/$(database)/documents/companyJobs/$(jobId)).data.ownerId) || isAdmin());
+        allow list: if isSignedIn() && (resource.data.applicantId == request.auth.uid || isAdmin() || get(/databases/$(database)/documents/companyJobs/$(jobId)).data.ownerId == request.auth.uid);
+        allow create: if isVerifiedUser()
+          && isValidId(jobId) && isValidId(appId)
+          && isValidCompanyApplication(incoming())
+          && incoming().keys().hasAll(['applicantId', 'applicantName', 'applicantPhone', 'nationality', 'note', 'createdAt'])
+          && incoming().keys().hasOnly(['applicantId', 'applicantName', 'applicantPhone', 'nationality', 'note', 'createdAt'])
+          && incoming().applicantId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/companyJobs/$(jobId));
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Collection: /verifiedJobs ---
+    match /verifiedJobs/{jobId} {
+      allow get: if isValidId(jobId) && (existing().verified == true || isAdmin());
+      allow list: if resource.data.verified == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(jobId)
+        && isValidVerifiedJob(incoming())
+        && incoming().keys().hasAll(['ownerId', 'title', 'source', 'area', 'salaryRange', 'applyEmail', 'applyWhatsapp', 'summary', 'verified', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'source', 'area', 'salaryRange', 'applyEmail', 'applyWhatsapp', 'summary', 'verified', 'createdAt'])
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(jobId)
+        && isValidVerifiedJob(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(jobId);
+    }
+
+    // --- Collection: /reports ---
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isOwner(existing().reporterId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().keys().hasAll(['reporterId', 'targetId', 'targetType', 'targetName', 'reason', 'details', 'proofProvided', 'proofType', 'proofFileName', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['reporterId', 'targetId', 'targetType', 'targetName', 'reason', 'details', 'proofProvided', 'proofType', 'proofFileName', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- Collection: /chatThreads ---
+    match /chatThreads/{threadId} {
+      allow get: if isValidId(threadId) && (isOwner(threadId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(threadId)
+        && isOwner(threadId)
+        && isValidChatThread(incoming())
+        && incoming().keys().hasAll(['ownerId', 'userName', 'lastMessage', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'userName', 'lastMessage', 'status', 'createdAt', 'updatedAt'])
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(threadId)
+        && isValidChatThread(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(threadId) && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'updatedAt']))
+        );
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isValidId(threadId) && isValidId(messageId) && (isOwner(threadId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(threadId) || isAdmin()) && resource.data.senderId is string;
+        allow create: if isVerifiedUser()
+          && isValidId(threadId) && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().keys().hasAll(['senderId', 'senderName', 'senderRole', 'text', 'createdAt'])
+          && incoming().keys().hasOnly(['senderId', 'senderName', 'senderRole', 'text', 'createdAt'])
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/chatThreads/$(threadId))
+          && (
+            (isOwner(threadId) && incoming().senderRole == 'user') ||
+            (isAdmin() && incoming().senderRole == 'admin')
+          );
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Shagala Connect",
+  "description": "Egypt's trusted marketplace connecting domestic workers, Madams, and companies with verified profiles, fair salary enforcement, safety protection, and live admin support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
